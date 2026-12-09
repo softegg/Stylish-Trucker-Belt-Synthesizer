@@ -1,4 +1,4 @@
-#include <arduino.h>
+#include <Arduino.h>
 #include "rgb.h"
 
     rgb_t& rgb_t::operator+=(const rgb_t& in){
