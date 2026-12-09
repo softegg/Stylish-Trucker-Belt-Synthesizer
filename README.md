@@ -17,3 +17,12 @@ Amplifier is XH-M125 based on the XPT8871, which you an also buy cheaply from Al
 Speaker is 40-50mm 0.5W 8 Ohm
 
 <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-sa/4.0/88x31.png" /></a><br />This work is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License</a>.
+
+## USB MIDI
+
+The firmware in `src/Stylish` makes the unit a class-compliant USB MIDI device (no drivers needed on macOS, Windows or Linux), alongside a USB serial port for debug output. It requires the [USBComposite for STM32F1](https://github.com/arpruss/USBComposite_stm32f1) library (also installable from the Arduino Library Manager).
+
+* **MIDI out:** stylus notes are sent on MIDI channel 1 at the pitch the synth plays.
+* **MIDI in:** note on/off on any channel plays the internal synth (monophonic, last note priority).
+
+To build the original serial-only firmware, comment out `#define USB_MIDI_ENABLED` at the top of `Stylish.pde`.

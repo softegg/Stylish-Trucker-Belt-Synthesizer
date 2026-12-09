@@ -22,9 +22,38 @@ WS2812B strip = WS2812B(NUM_LEDS);
 
 #define FLASH_TOP (0x080020000)
 
+// USB MIDI: the board enumerates as a class-compliant USB MIDI device (plus a
+// serial port for debug output) using the USBComposite library for STM32F1
+// (https://github.com/arpruss/USBComposite_stm32f1).
+// Comment this out to build the original serial-only firmware.
+#define USB_MIDI_ENABLED
+
+#ifdef USB_MIDI_ENABLED
+#include <USBComposite.h>
+#include <stdarg.h>
+
+// With USBComposite the core's built-in USB Serial is replaced, so debug
+// output goes through a composite serial port instead.
+USBCompositeSerial CompositeSerial;
+#define DEBUG_SERIAL CompositeSerial
+
+void DebugPrintf(const char *format, ...)
+{
+  char buffer[128];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(buffer, sizeof(buffer), format, args);
+  va_end(args);
+  CompositeSerial.print(buffer);
+}
+#define DEBUG_PRINTF DebugPrintf
+#else
+#define DEBUG_SERIAL Serial
 #define DEBUG_PRINTF Serial.printf
-#define DEBUG_APRINTLN Serial.println
-#define DEBUG_APRINT Serial.print
+#endif
+
+#define DEBUG_APRINTLN DEBUG_SERIAL.println
+#define DEBUG_APRINT DEBUG_SERIAL.print
 //#define DEBUG_PRINTF( __xxx__, ...)
 //#define DEBUG_APRINTLN( __xxx__, ...)
 //#define DEBUG_APRINT( __xxx__, ...)
@@ -836,6 +865,104 @@ void SoundRetrigger()
   SoundKeyDown( last_key_played );
 }
 
+#ifdef USB_MIDI_ENABLED
+// ---------------------------------------------------------------------------
+// USB MIDI
+//
+// MIDI out: notes played on the stylus keyboard are sent on MIDI_OUT_CHANNEL,
+//           at the pitch the internal synth plays (patch octave/note offset
+//           and coarse pitch are taken into account).
+// MIDI in:  note on/off on any channel plays the internal synth (mono, last
+//           note priority).
+// ---------------------------------------------------------------------------
+#define MIDI_OUT_CHANNEL  (0)   // 0-based: 0 = MIDI channel 1
+#define MIDI_OUT_VELOCITY (100)
+#define MIDI_NO_NOTE      (0xFF)
+
+uint8_t midi_out_note = MIDI_NO_NOTE;  // note currently sent to the host
+uint8_t midi_in_note  = MIDI_NO_NOTE;  // note currently held by the host
+
+// Sounding MIDI pitch of a stylus key, matching the mtof() call in SoundKeyDown()
+int KeyToMidiNote(uint8_t key)
+{
+  return( int(key) + int(note1_ofs) + (int(ModeData[MP_COARSE_PITCH]) - 12) - 1 );
+}
+
+// Inverse of KeyToMidiNote(); returns -1 if the note cannot be reached
+int MidiNoteToKey(uint8_t note)
+{
+  int key = int(note) - int(note1_ofs) - (int(ModeData[MP_COARSE_PITCH]) - 12) + 1;
+  if ( key < 0 || key > 255 )
+  {
+    return( -1 );
+  }
+  return( key );
+}
+
+class StylishMidi : public USBMIDI
+{
+  virtual void handleNoteOn(unsigned int channel, unsigned int note, unsigned int velocity)
+  {
+    if ( velocity == 0 )
+    {
+      handleNoteOff(channel, note, velocity);
+      return;
+    }
+    int key = MidiNoteToKey(note);
+    if ( key < 0 )
+    {
+      return;
+    }
+    midi_in_note = note;
+    SoundKeyDown(key);
+  }
+
+  virtual void handleNoteOff(unsigned int channel, unsigned int note, unsigned int velocity)
+  {
+    // mono synth: only release if it is the note currently sounding
+    if ( note == midi_in_note )
+    {
+      midi_in_note = MIDI_NO_NOTE;
+      if ( GetStylusKeyDown() == NOT_PRESSED )  // don't cut off a stylus note
+      {
+        SoundKeyUp();
+      }
+    }
+  }
+};
+
+StylishMidi midi;
+
+void MidiOutNoteOff()
+{
+  if ( midi_out_note != MIDI_NO_NOTE )
+  {
+    midi.sendNoteOff(MIDI_OUT_CHANNEL, midi_out_note, 0);
+    midi_out_note = MIDI_NO_NOTE;
+  }
+}
+
+void MidiOutNoteOn(uint8_t key)
+{
+  MidiOutNoteOff();   // mono: release the previous note first
+  int note = KeyToMidiNote(key);
+  if ( note < 0 || note > 127 )
+  {
+    return;
+  }
+  midi_out_note = note;
+  midi.sendNoteOn(MIDI_OUT_CHANNEL, midi_out_note, MIDI_OUT_VELOCITY);
+}
+
+void MidiSetup()
+{
+  USBComposite.setProductString("Stylish Belt Synth");
+  midi.registerComponent();
+  CompositeSerial.registerComponent();
+  USBComposite.begin();
+}
+#endif
+
 
 //fetch the value for current UI state
 uint8_t GetUIValue()
@@ -1185,6 +1312,10 @@ void ReceiveKeyDown(uint8_t key )
       if ( key < NUM_NOTES )
       {
         SoundKeyDown(key);
+#ifdef USB_MIDI_ENABLED
+        midi_in_note = MIDI_NO_NOTE;  // stylus takes over from a host note
+        MidiOutNoteOn(key);
+#endif
       }
       else
       {
@@ -1329,10 +1460,14 @@ void setup() {
   ModeData[MP_LED_BRIGHT]=224;
   ModeData[MP_COARSE_PITCH] = 12;
   ModeData[MP_FINE_PITCH] = 12;
-  Serial.begin(115200);  
-  
-#ifdef WAIT_FOR_SERIAL  
-  while (!Serial)
+#ifdef USB_MIDI_ENABLED
+  MidiSetup();
+#else
+  Serial.begin(115200);
+#endif
+
+#ifdef WAIT_FOR_SERIAL
+  while (!DEBUG_SERIAL)
   {
     digitalWrite(33,!digitalRead(33));// Turn the LED from off to on, or on to off
     delay(100);         // fast blink
@@ -1660,7 +1795,15 @@ void loop()
     {
       //if (!note_off_processed )
       {
+#ifdef USB_MIDI_ENABLED
+        MidiOutNoteOff();
+        if ( midi_in_note == MIDI_NO_NOTE ) // keep notes held by the host sounding
+        {
+          SoundKeyUp();
+        }
+#else
         SoundKeyUp();
+#endif
         note_off_processed = true;
       }
 /*      if ( gain > 8 )
@@ -1680,5 +1823,8 @@ void loop()
   }  
   
   counter++;
+#ifdef USB_MIDI_ENABLED
+  midi.poll();
+#endif
   audioHook();
 }
