@@ -5,6 +5,12 @@
 WS2812B strip = WS2812B(NUM_LEDS);
 
 #include "rgb.h"
+
+// Must come before flashwriter_user.h: both define the ST library types and
+// stm32f10x_type.h skips its copies when usb_type.h was included first.
+#ifndef USB_MIDI_DISABLED
+#include <USBComposite.h>
+#endif
 #include "flashwriter_user.h"
 
 
@@ -25,32 +31,25 @@ WS2812B strip = WS2812B(NUM_LEDS);
 // USB MIDI: the board enumerates as a class-compliant USB MIDI device (plus a
 // serial port for debug output) using the USBComposite library for STM32F1
 // (https://github.com/arpruss/USBComposite_stm32f1).
-// Comment this out to build the original serial-only firmware.
+// Comment this out (or build with -DUSB_MIDI_DISABLED) to build the original
+// serial-only firmware.
+#ifndef USB_MIDI_DISABLED
 #define USB_MIDI_ENABLED
+#endif
+
+#include "debug_printf.h"
 
 #ifdef USB_MIDI_ENABLED
-#include <USBComposite.h>
-#include <stdarg.h>
-
 // With USBComposite the core's built-in USB Serial is replaced, so debug
 // output goes through a composite serial port instead.
 USBCompositeSerial CompositeSerial;
 #define DEBUG_SERIAL CompositeSerial
-
-void DebugPrintf(const char *format, ...)
-{
-  char buffer[128];
-  va_list args;
-  va_start(args, format);
-  vsnprintf(buffer, sizeof(buffer), format, args);
-  va_end(args);
-  CompositeSerial.print(buffer);
-}
-#define DEBUG_PRINTF DebugPrintf
 #else
 #define DEBUG_SERIAL Serial
-#define DEBUG_PRINTF Serial.printf
 #endif
+
+// The libmaple core's Serial has no printf, so format through vsnprintf.
+#define DEBUG_PRINTF(...) DebugPrintfTo(DEBUG_SERIAL, __VA_ARGS__)
 
 #define DEBUG_APRINTLN DEBUG_SERIAL.println
 #define DEBUG_APRINT DEBUG_SERIAL.print

@@ -26,3 +26,20 @@ The firmware in `src/Stylish` makes the unit a class-compliant USB MIDI device (
 * **MIDI in:** note on/off on any channel plays the internal synth (monophonic, last note priority).
 
 To build the original serial-only firmware, comment out `#define USB_MIDI_ENABLED` at the top of `Stylish.pde`.
+
+## Building with Docker
+
+No local toolchain needed, just Docker:
+
+```
+docker/build.sh              # USB MIDI firmware  -> build/Stylish.pde.bin
+docker/build.sh --no-midi    # serial-only firmware -> build-no-midi/Stylish.pde.bin
+```
+
+The image pins the toolchain known to build this code: arduino-cli, Roger Clark's [Arduino_STM32](https://github.com/rogerclarkmelbourne/Arduino_STM32) core (includes USBComposite and WS2812B), the ARM compiler from the Arduino SAM package, and Mozzi 1.1.0 (newer 1.x releases don't detect the libmaple core with that compiler).
+
+Flash with the STM32duino bootloader: press reset on the board, then run
+
+```
+dfu-util -d 1eaf:0003 -a 2 -D build/Stylish.pde.bin -R
+```

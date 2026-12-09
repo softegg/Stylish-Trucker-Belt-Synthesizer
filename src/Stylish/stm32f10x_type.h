@@ -52,6 +52,8 @@ typedef volatile unsigned long  const vuc32;  /* Read Only */
 typedef volatile unsigned short const vuc16;  /* Read Only */
 typedef volatile unsigned char  const vuc8;   /* Read Only */
 
+// libmaple's usb_type.h (pulled in by USBComposite) already defines these
+#ifndef __USB_TYPE_H
 //typedef enum {FALSE = 0, TRUE = !FALSE} bool;
 #define FALSE (false)
 #define TRUE (true)
@@ -59,6 +61,7 @@ typedef volatile unsigned char  const vuc8;   /* Read Only */
 typedef enum {RESET = 0, SET = !RESET} FlagStatus, ITStatus;
 
 typedef enum {DISABLE = 0, ENABLE = !DISABLE} FunctionalState;
+#endif
 #define IS_FUNCTIONAL_STATE(STATE) (((STATE) == DISABLE) || ((STATE) == ENABLE))
 
 typedef enum {ERROR = 0, SUCCESS = !ERROR} ErrorStatus;
