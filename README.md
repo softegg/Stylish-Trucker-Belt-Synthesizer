@@ -17,3 +17,13 @@ Amplifier is XH-M125 based on the XPT8871, which you an also buy cheaply from Al
 Speaker is 40-50mm 0.5W 8 Ohm
 
 <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-sa/4.0/88x31.png" /></a><br />This work is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License</a>.
+
+## Anti-AI Notice ##
+
+AI submissions will not be considered or accepted. Please do not send them to us, or create forks of our products using them.
+
+We do not consent to the use of this project's code or other files in AI training data, or for it being input to AI based tools. If you have done so, we require that you remove the project from your dataset and wipe anything you have created using our content.
+
+Programming, 3d design, etc. are real work that deserves compensation. We make the project open-source so that users can learn and make their own modifications, not so that other companies can benefit off of our work for free.
+
+Even if you are running an open model on your own hardware, do not submit our code or files to it.
